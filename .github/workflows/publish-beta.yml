@@ -22,7 +22,7 @@ jobs:
             echo "::error::Configure BETA_SOURCE_READ_TOKEN with read-only Contents access to geszxvi/foldflow"
             exit 1
           fi
-          tag=$(gh api --paginate 'repos/geszxvi/foldflow/releases?per_page=100' --jq '.[] | select(.prerelease and (.draft | not) and (.tag_name | startswith("foldflow-beta-"))) | .tag_name' | head -n 1)
+          tag=$(gh api --paginate --slurp 'repos/geszxvi/foldflow/releases?per_page=100' --jq '[.[][] | select(.prerelease and (.draft | not) and (.tag_name | startswith("foldflow-beta-"))) | .tag_name] | first // empty')
           test -n "$tag"
           mkdir -p "$RUNNER_TEMP/beta"
           gh release download "$tag" --repo geszxvi/foldflow --pattern FoldFlow-Beta.apk --dir "$RUNNER_TEMP/beta"
