@@ -1,0 +1,33 @@
+name: Stage signed Fold Flow 2 APK
+on:
+  push:
+    paths: ['.github/workflows/stage-signed-apk.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the signed binary and publish its immutable filename
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=FoldFlow-2-12.8.4.apk
+          test ! -e "$file"
+          for sha in d5d82819cd153c4533075e2ddc035784d6b090d6 f8d3df7b4595e03d1d13affae7bc86d6454a6d5f c173802ec23784102b372a438899b8895827f6e8 87283469db97855cd817177b701c17fdcf340aeb 65e31c1cee79f9816921ff46919d68edf901551e b591d5f6782d87b982ebe89e5c7dec5f45777d0e 4c8e96800d3cc8ee45171a3ef03286be2ee39ac5 623c6eb66a377b6b4c7de6896133a50e52158342 9ce588b5021f27c78e030b60151e39ef08d4d3a6 d94ef1a0712bd4e875d487c00382485557a917ab 60fbb6eab9116e54d4b6f674a684ef6340e43202 7ad5837b9f26185c0cabbecb3b1e2ae24a35d2e8 a3d08719365c58db36a4abaad3effcd8bf53be7a 44e062c063b31cdc0cfb5b510890f6c6a7c7b704 4f50e7a77d344a68a0a6478ee7a66192774ad1f4 b568a63121f455c3319c2a60fc55e9ae5b129698 f53712f1614b10a04fde0fe3398d7e4de47c1e3e; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$sha" --jq .content | base64 -d >> "$file"
+          done
+          echo "4f96a4d244c0bdfb97cbc4998c6e5d865b1c25c16c32d70d93f086b2f2b675bf  $file" | sha256sum -c
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$file" > "$RUNNER_TEMP/signer"
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: e4260193164a1f62253c0cd1be700fb80c17c57688d23a27b6ee324fcbb1f5bd' "$RUNNER_TEMP/signer"
+          "$bt/aapt" dump badging "$file" > "$RUNNER_TEMP/package"
+          grep -Fq "name='com.foldflow.app.beta' versionCode='154' versionName='12.8.4'" "$RUNNER_TEMP/package"
+          grep -Fq "application-label:'Fold Flow 2'" "$RUNNER_TEMP/package"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$file"
+          git commit -m "Publish signed Fold Flow 2 12.8.4 APK"
+          git push origin HEAD:main
