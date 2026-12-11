@@ -1,7 +1,7 @@
 name: Verify Fold Flow 2 publication
 on:
   push:
-    paths: ['FoldFlow-2-*.apk', 'beta-app.json']
+    paths: ['beta-app.json', 'FoldFlow-2-*.apk']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
           import hashlib, json, pathlib, zipfile
           manifest = json.loads(pathlib.Path("beta-app.json").read_text())
           prefix = "https://raw.githubusercontent.com/geszxvi/foldflow-codex-updates/main/"
-          assert manifest["apk"].startswith(prefix)
+          assert manifest["apk"] == prefix + "FoldFlow-2-" + manifest["versionName"] + ".apk"
           filename = manifest["apk"].removeprefix(prefix)
           assert pathlib.Path(filename).name == filename
           apk = pathlib.Path(filename)
@@ -30,8 +30,11 @@ jobs:
           pathlib.Path("apk-path.txt").write_text(filename)
           PY
           apk=$(cat apk-path.txt)
-          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          "$tools/apksigner" verify "$apk"
+          code=$(jq -er .versionCode beta-app.json)
+          name=$(jq -er .versionName beta-app.json)
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -Fxq "Signer #1 certificate SHA-256 digest: e4260193164a1f62253c0cd1be700fb80c17c57688d23a27b6ee324fcbb1f5bd" cert.txt
           "$tools/aapt" dump badging "$apk" > badging.txt
-          grep -q "name='com.foldflow.app.beta'" badging.txt
+          grep -Fq "name='com.foldflow.app.beta' versionCode='$code' versionName='$name'" badging.txt
           grep -q "application-label:'Fold Flow 2'" badging.txt

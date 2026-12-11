@@ -1,5 +1,7 @@
-# Fold Flow Beta Updates
+# Fold Flow 2
 
-Отдельный публичный канал обновлений только для Android-пакета `com.foldflow.app.beta`. Здесь размещаются подписанные бета-APK и `beta-app.json`. Исходники и ключи подписи не публикуются.
+Публичный канал обновлений и каталог для Android-приложения Fold Flow 2 (`com.foldflow.app.beta`).
 
-Стабильный Fold Flow использует другой канал. Не публиковать здесь APK стабильной версии.
+[Скачать Fold Flow 2 12.8.4](https://raw.githubusercontent.com/geszxvi/foldflow-codex-updates/main/FoldFlow-2-12.8.4.apk)
+
+Текущая версия и SHA-256 опубликованы в [манифесте обновления](beta-app.json). В приложении откройте настройки и выберите «Проверить обновления».
