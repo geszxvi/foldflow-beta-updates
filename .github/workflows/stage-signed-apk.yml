@@ -20,10 +20,12 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/git/blobs/$sha" --jq .content | base64 -d >> "$file"
           done
           echo "4f96a4d244c0bdfb97cbc4998c6e5d865b1c25c16c32d70d93f086b2f2b675bf  $file" | sha256sum -c
-          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          "$bt/apksigner" verify --print-certs "$file" > "$RUNNER_TEMP/signer"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$bt/apksigner"
+          "$bt/apksigner" verify --print-certs "$file" | tee "$RUNNER_TEMP/signer"
           grep -Fxq 'Signer #1 certificate SHA-256 digest: e4260193164a1f62253c0cd1be700fb80c17c57688d23a27b6ee324fcbb1f5bd' "$RUNNER_TEMP/signer"
           "$bt/aapt" dump badging "$file" > "$RUNNER_TEMP/package"
+          head -n 25 "$RUNNER_TEMP/package"
           grep -Fq "name='com.foldflow.app.beta' versionCode='154' versionName='12.8.4'" "$RUNNER_TEMP/package"
           grep -Fq "application-label:'Fold Flow 2'" "$RUNNER_TEMP/package"
           git config user.name "github-actions[bot]"
