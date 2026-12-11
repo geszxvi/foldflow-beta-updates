@@ -1,0 +1,20 @@
+{
+ "items": [
+  {
+   "id": "aurora",
+   "name": "Аврора",
+   "desc": "Медленное северное сияние из темноты",
+   "cover": "aurora_cover.mp4",
+   "inner": "aurora_inner.mp4",
+   "thumb": "aurora_thumb.jpg"
+  },
+  {
+   "id": "amber",
+   "name": "Янтарь",
+   "desc": "Тёплый свет проявляется из черноты",
+   "cover": "amber_cover.mp4",
+   "inner": "amber_inner.mp4",
+   "thumb": "amber_thumb.jpg"
+  }
+ ]
+}
