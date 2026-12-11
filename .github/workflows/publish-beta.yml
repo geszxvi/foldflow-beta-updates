@@ -1,0 +1,60 @@
+name: Import signed Fold Flow beta
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: beta-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download newest beta from private releases
+        env:
+          GH_TOKEN: ${{ secrets.BETA_SOURCE_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Configure BETA_SOURCE_READ_TOKEN with read-only Contents access to geszxvi/foldflow"
+            exit 1
+          fi
+          tag=$(gh api --paginate 'repos/geszxvi/foldflow/releases?per_page=100' --jq '.[] | select(.prerelease and (.draft | not) and (.tag_name | startswith("foldflow-beta-"))) | .tag_name' | head -n 1)
+          test -n "$tag"
+          mkdir -p "$RUNNER_TEMP/beta"
+          gh release download "$tag" --repo geszxvi/foldflow --pattern FoldFlow-Beta.apk --dir "$RUNNER_TEMP/beta"
+      - name: Validate APK and publish isolated update manifest
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/beta/FoldFlow-Beta.apk"
+          unzip -tq "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/beta/badging.txt"
+          python - <<'PY'
+          import json, os, pathlib, re, shutil, hashlib
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"]) / "beta"
+          source = temp / "FoldFlow-Beta.apk"
+          badging = (temp / "badging.txt").read_text()
+          m = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", badging)
+          assert m and m[1] == "com.foldflow.app.beta", "Not the isolated beta package"
+          code, name = int(m[2]), m[3]
+          assert re.fullmatch(r"[0-9.]+-beta\.[0-9]+", name), "Unexpected beta version name"
+          manifest = pathlib.Path("beta-app.json")
+          if manifest.exists() and json.loads(manifest.read_text())["versionCode"] >= code:
+              print("Already published or older version; nothing to change")
+              raise SystemExit(0)
+          filename = f"FoldFlow-Beta-{name}.apk"
+          shutil.copyfile(source, filename)
+          data = {"versionCode": code, "versionName": name, "apk": f"https://raw.githubusercontent.com/geszxvi/foldflow-beta-updates/main/{filename}", "notes": f"Fold Flow Beta {name}", "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+          manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+          PY
+          git add -- beta-app.json FoldFlow-Beta-*.apk
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish validated beta update"
+          git push origin HEAD:main
